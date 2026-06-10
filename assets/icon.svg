@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="164" x2="860" y1="112" y2="912" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#13213A"/>
+      <stop offset=".52" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#07101D"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="226" x2="798" y1="216" y2="820" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#61E8FF"/>
+      <stop offset=".48" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#19C37D"/>
+    </linearGradient>
+    <filter id="shadow" width="140%" height="140%" x="-20%" y="-15%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="26" stdDeviation="34" flood-color="#000000" flood-opacity=".36"/>
+    </filter>
+    <filter id="glow" width="180%" height="180%" x="-40%" y="-40%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.11 0 0 0 0 0.76 0 0 0 0 0.65 0 0 0 .62 0"/>
+      <feBlend in="SourceGraphic"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <path fill="#FFFFFF" fill-opacity=".05" d="M170 278c0-70 57-127 127-127h452c59 0 108 48 108 108v438c0 91-74 165-165 165H318c-82 0-148-66-148-148V278Z"/>
+  <g filter="url(#shadow)">
+    <circle cx="512" cy="512" r="282" fill="#0F1B2E" stroke="#23344E" stroke-width="24"/>
+    <circle cx="512" cy="512" r="214" fill="none" stroke="url(#ring)" stroke-linecap="round" stroke-width="34" stroke-dasharray="420 88"/>
+    <circle cx="512" cy="512" r="128" fill="none" stroke="#2DD4BF" stroke-opacity=".34" stroke-width="22"/>
+  </g>
+  <g filter="url(#glow)">
+    <path fill="none" stroke="#8BE9FF" stroke-linecap="round" stroke-width="34" d="M512 374v132M512 506 394 610M512 506l118 104"/>
+    <circle cx="512" cy="344" r="62" fill="#60A5FA"/>
+    <circle cx="364" cy="638" r="62" fill="#19C37D"/>
+    <circle cx="660" cy="638" r="62" fill="#38BDF8"/>
+  </g>
+  <circle cx="512" cy="344" r="25" fill="#EAF6FF"/>
+  <circle cx="364" cy="638" r="25" fill="#EFFFF8"/>
+  <circle cx="660" cy="638" r="25" fill="#EAFBFF"/>
+  <path fill="#D9F9FF" d="M344 800h336c16 0 28 12 28 28s-12 28-28 28H344c-16 0-28-12-28-28s12-28 28-28Z" opacity=".78"/>
+</svg>
