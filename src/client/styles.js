@@ -180,7 +180,6 @@ export const INLINE_CSS_SOURCE = String.raw`
   .status-grid small,
   .table-head p,
   .port-results,
-  .speed-hero span,
   .error-text {
     @apply text-muted;
   }
@@ -446,96 +445,5 @@ export const INLINE_CSS_SOURCE = String.raw`
     @apply min-h-8 text-sky-300;
   }
 
-  .speed-panel {
-    @apply grid gap-5;
-  }
-
-  .cloudflare-speed {
-    @apply rounded-lg border p-5;
-    background: rgba(29, 40, 57, 0.66);
-    border-color: rgba(255, 255, 255, 0.115);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 12px 34px rgba(0, 0, 0, 0.2);
-    backdrop-filter: blur(24px) saturate(135%);
-    -webkit-backdrop-filter: blur(24px) saturate(135%);
-  }
-
-  .duration-control {
-    @apply grid max-w-xs gap-1.5 text-sm font-extrabold text-muted;
-  }
-
-  .speed-stage {
-    @apply grid items-center gap-8 border-y border-line py-8 lg:grid-cols-[minmax(280px,420px)_minmax(0,1fr)];
-  }
-
-  .speed-gauge {
-    @apply mx-auto grid aspect-square w-full max-w-96 place-items-center rounded-full;
-    background: conic-gradient(
-      #f59e0b 0deg,
-      #f97316 var(--speed-progress),
-      #273449 var(--speed-progress),
-      #273449 360deg
-    );
-  }
-
-  .speed-gauge-inner {
-    @apply grid h-[82%] w-[82%] place-content-center rounded-full border text-center;
-    background: rgba(12, 18, 29, 0.82);
-    border-color: rgba(255, 255, 255, 0.13);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 18px 45px rgba(0, 0, 0, 0.34);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-  }
-
-  .speed-gauge-inner span,
-  .quality-grid span {
-    @apply text-xs font-black uppercase text-muted;
-  }
-
-  .speed-gauge-inner strong {
-    @apply mt-2 block text-5xl font-black md:text-6xl;
-  }
-
-  .speed-gauge-inner small,
-  .quality-grid small {
-    @apply mt-1 text-sm font-bold text-muted;
-  }
-
-  .speed-controls {
-    @apply grid content-center gap-5;
-  }
-
-  .speed-controls p {
-    @apply max-w-xl text-lg leading-7 text-slate-300;
-  }
-
-  .speed-start {
-    @apply min-h-14 max-w-xs text-base text-white;
-    background: rgba(255, 149, 0, 0.9);
-    border-color: rgba(255, 190, 86, 0.72);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.24), 0 7px 22px rgba(220, 98, 0, 0.26);
-  }
-
-  .speed-start:hover {
-    background: rgba(255, 159, 18, 0.96);
-  }
-
-  .quality-grid {
-    @apply grid grid-cols-2 gap-px overflow-hidden rounded-lg border sm:grid-cols-3 xl:grid-cols-6;
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.11);
-  }
-
-  .quality-grid > div {
-    @apply grid min-h-28 content-center p-4;
-    background: rgba(26, 37, 53, 0.78);
-  }
-
-  .quality-grid strong {
-    @apply mt-2 text-2xl font-black;
-  }
-
-  .speed-details {
-    @apply max-w-2xl;
-  }
 }
 `;

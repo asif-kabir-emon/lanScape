@@ -1096,12 +1096,40 @@ function parseCloudflareTrace(trace) {
   return fields;
 }
 
+function isSpeedTimeout(error) {
+  return error?.name === "AbortError"
+    || error?.name === "TimeoutError"
+    || error?.code === "ABORT_ERR"
+    || /aborted|timeout/i.test(error?.message || "");
+}
+
+async function fetchSpeedTrace() {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`https://speed.cloudflare.com/cdn-cgi/trace?t=${Date.now()}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) throw new Error(`Speed test server returned HTTP ${response.status}.`);
+      return parseCloudflareTrace(await response.text());
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(
+    isSpeedTimeout(lastError)
+      ? "The speed test server did not respond in time. Check the internet connection and try again."
+      : lastError?.message || "Unable to reach the speed test server."
+  );
+}
+
 export async function testInternetSpeed({ onProgress = null } = {}) {
   const startedAt = now();
   const totalStarted = performance.now();
   const testDurationSeconds = STANDARD_SPEED_DURATION_SECONDS;
-  const downloadChunkBytes = 2 * 1024 * 1024;
-  const uploadChunkBytes = 512 * 1024;
+  const downloadChunkBytes = 512 * 1024;
+  const uploadChunkBytes = 256 * 1024;
   const notify = (payload) => {
     if (!onProgress) return;
     try {
@@ -1112,12 +1140,7 @@ export async function testInternetSpeed({ onProgress = null } = {}) {
   };
 
   notify({ phase: "server", progress: 1 });
-  const traceResponse = await fetch("https://speed.cloudflare.com/cdn-cgi/trace", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!traceResponse.ok) throw new Error(`Unable to select a speed test server: ${traceResponse.status}`);
-  const trace = parseCloudflareTrace(await traceResponse.text());
+  const trace = await fetchSpeedTrace();
   notify({
     phase: "latency",
     progress: 4,
@@ -1153,25 +1176,37 @@ export async function testInternetSpeed({ onProgress = null } = {}) {
       downloadedBytes
     });
   }, 160);
-  try {
-    await Promise.all(
-      Array.from({ length: 4 }, async (_, worker) => {
-        while (Date.now() < downloadDeadline) {
+  const downloadOutcomes = await Promise.allSettled(
+    Array.from({ length: 4 }, async (_, worker) => {
+      while (Date.now() < downloadDeadline) {
+        try {
+          const remaining = Math.max(downloadDeadline - Date.now(), 0);
           const response = await fetch(
             `https://speed.cloudflare.com/__down?bytes=${downloadChunkBytes}&stream=${worker}&t=${Date.now()}`,
             {
               cache: "no-store",
-              signal: AbortSignal.timeout(Math.max(downloadDeadline - Date.now() + 5000, 5000))
+              signal: AbortSignal.timeout(Math.max(remaining + 3000, 5000))
             }
           );
-          if (!response.ok) throw new Error(`Download speed test failed: ${response.status}`);
+          if (!response.ok) throw new Error(`Download speed test failed: HTTP ${response.status}`);
           const byteLength = (await response.arrayBuffer()).byteLength;
           downloadedBytes += byteLength;
+        } catch (error) {
+          if (isSpeedTimeout(error) || Date.now() >= downloadDeadline) return;
+          throw error;
         }
-      })
+      }
+    })
+  );
+  clearInterval(downloadReporter);
+
+  if (!downloadedBytes) {
+    const failure = downloadOutcomes.find((outcome) => outcome.status === "rejected");
+    throw new Error(
+      failure?.reason?.message
+        ? `Download measurement failed: ${failure.reason.message}`
+        : "Download measurement timed out before any data was received."
     );
-  } finally {
-    clearInterval(downloadReporter);
   }
 
   const downloadDurationSeconds = Math.max((Date.now() - downloadStart) / 1000, 0.001);
@@ -1201,24 +1236,36 @@ export async function testInternetSpeed({ onProgress = null } = {}) {
       downloadMbps: Number(downloadMbps.toFixed(2))
     });
   }, 160);
-  try {
-    await Promise.all(
-      Array.from({ length: 3 }, async () => {
-        while (Date.now() < uploadDeadline) {
+  const uploadOutcomes = await Promise.allSettled(
+    Array.from({ length: 3 }, async () => {
+      while (Date.now() < uploadDeadline) {
+        try {
+          const remaining = Math.max(uploadDeadline - Date.now(), 0);
           const uploadResponse = await fetch("https://speed.cloudflare.com/__up", {
             method: "POST",
             body: uploadBody,
             headers: { "content-type": "application/octet-stream" },
-            signal: AbortSignal.timeout(Math.max(uploadDeadline - Date.now() + 5000, 5000))
+            signal: AbortSignal.timeout(Math.max(remaining + 3000, 5000))
           });
-          if (!uploadResponse.ok) throw new Error(`Upload speed test failed: ${uploadResponse.status}`);
+          if (!uploadResponse.ok) throw new Error(`Upload speed test failed: HTTP ${uploadResponse.status}`);
           await uploadResponse.arrayBuffer();
           uploadedBytes += uploadChunkBytes;
+        } catch (error) {
+          if (isSpeedTimeout(error) || Date.now() >= uploadDeadline) return;
+          throw error;
         }
-      })
+      }
+    })
+  );
+  clearInterval(uploadReporter);
+
+  if (!uploadedBytes) {
+    const failure = uploadOutcomes.find((outcome) => outcome.status === "rejected");
+    throw new Error(
+      failure?.reason?.message
+        ? `Upload measurement failed: ${failure.reason.message}`
+        : "Upload measurement timed out before any data was sent."
     );
-  } finally {
-    clearInterval(uploadReporter);
   }
 
   const uploadDurationSeconds = Math.max((Date.now() - uploadStart) / 1000, 0.001);

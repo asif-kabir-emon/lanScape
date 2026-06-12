@@ -153,7 +153,7 @@ export function SpeedPage({
           />
 
           <div className="max-w-lg">
-            <p className="eyebrow">Internet performance</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.04em] text-sky-300">Internet performance</p>
             <h2 className="text-3xl font-semibold text-white">{phaseText(speedPhase)}</h2>
             <p className="mt-3 text-base leading-7 text-slate-400">
               A one-click multi-connection test measures idle ping, sustained download and upload speed, and latency while the connection is busy.
@@ -180,7 +180,11 @@ export function SpeedPage({
             </div>
 
             {!testingSpeed && (
-              <button className="primary mt-5 min-h-12 w-full gap-2" onClick={runSpeedTest} type="button">
+              <button
+                className="mt-5 min-h-12 w-full gap-2 border-sky-300/70 bg-blue-500/90 text-white shadow-[inset_0_1px_rgba(255,255,255,0.24),0_6px_20px_rgba(0,98,230,0.3)] hover:bg-blue-400"
+                onClick={runSpeedTest}
+                type="button"
+              >
                 {speedResult ? <RotateCcw size={17} /> : <Zap size={17} />}
                 {speedResult ? "Run again" : "Start speed test"}
               </button>
