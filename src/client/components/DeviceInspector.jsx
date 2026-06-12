@@ -1,7 +1,16 @@
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
+import { X } from "lucide-react";
 import { formatLastSeen, value } from "../utils.js";
 
 export function DeviceInspector({ device, onClose }) {
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
   const items = [
     ["Status", device?.status],
     ["Type", device?.type],
@@ -18,26 +27,34 @@ export function DeviceInspector({ device, onClose }) {
   ];
 
   return (
-    <aside className="inspector" aria-label="Selected device">
-      <div className="panel-head">
-        <h2>Device inspector</h2>
-        <div className="inspector-actions">
-          <span className={`pill ${device?.status === "online" ? "" : "muted"}`}>
-            {device?.status === "online" ? "Live" : "Known"}
-          </span>
-          <button className="ghost-button" onClick={onClose} type="button" aria-label="Close device inspector">
-            Close
-          </button>
+    <div className="inspector-backdrop" onClick={onClose} role="presentation">
+      <aside
+        aria-label="Selected device"
+        aria-modal="true"
+        className="inspector"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+      >
+        <div className="panel-head">
+          <h2>Device inspector</h2>
+          <div className="inspector-actions">
+            <span className={`pill ${device?.status === "online" ? "" : "muted"}`}>
+              {device?.status === "online" ? "Live" : "Known"}
+            </span>
+            <button className="ghost-button" onClick={onClose} type="button" aria-label="Close device inspector">
+              <X size={16} />
+            </button>
+          </div>
         </div>
-      </div>
-      <dl className="details compact">
-        {items.map(([label, item]) => (
-          <Fragment key={label}>
-            <dt>{label}</dt>
-            <dd>{value(item)}</dd>
-          </Fragment>
-        ))}
-      </dl>
-    </aside>
+        <dl className="details compact">
+          {items.map(([label, item]) => (
+            <Fragment key={label}>
+              <dt>{label}</dt>
+              <dd>{value(item)}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </aside>
+    </div>
   );
 }

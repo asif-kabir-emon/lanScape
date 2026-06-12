@@ -55,6 +55,10 @@ nmap --version
 You can run LANScope without Nmap, but discovery and device identification will
 be less complete, and the **All 65,535** port scan will not work.
 
+LANScope automatically checks the standard Homebrew installation paths when
+running as a desktop application. A custom executable can be supplied through
+the `NMAP_PATH` environment variable.
+
 ### 2. Clone and install dependencies
 
 ```bash
@@ -136,6 +140,10 @@ directory. On macOS this is normally:
 
 Deleting the file clears saved device history. The next completed network scan
 creates a fresh file.
+
+LANScope also clears this snapshot automatically when the connected network
+changes. Starting a scan removes the previous snapshot immediately, and only
+the newly completed response is saved and displayed.
 
 ## Troubleshooting
 

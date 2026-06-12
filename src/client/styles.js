@@ -143,7 +143,6 @@ export const INLINE_CSS_SOURCE = String.raw`
   }
 
   .status-grid article,
-  .devices,
   .inspector,
   .summary-panel,
   .single-panel {
@@ -251,97 +250,104 @@ export const INLINE_CSS_SOURCE = String.raw`
     @apply min-w-0 flex-1 md:min-w-80;
   }
 
+  .device-toolbar {
+    @apply mb-4 grid items-center gap-2 rounded-xl border p-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_auto_minmax(150px,0.38fr)_minmax(150px,0.38fr)_auto];
+    background: rgba(29, 40, 57, 0.64);
+    border-color: rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(24px) saturate(135%);
+    -webkit-backdrop-filter: blur(24px) saturate(135%);
+  }
+
+  .device-search,
+  .select-control {
+    @apply flex min-h-10 min-w-0 items-center gap-2 rounded-lg border px-3 text-slate-400;
+    background: rgba(7, 12, 21, 0.52);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22), 0 1px rgba(255, 255, 255, 0.04);
+  }
+
+  .device-search:focus-within,
+  .select-control:focus-within {
+    border-color: rgba(10, 132, 255, 0.9);
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.14);
+  }
+
+  .device-search input,
+  .select-control select {
+    @apply min-h-0 min-w-0 flex-1 border-0 bg-transparent p-0 shadow-none outline-none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .device-search input:focus,
+  .select-control select:focus {
+    @apply border-0 shadow-none;
+  }
+
+  .device-search button {
+    @apply min-h-6 w-6 shrink-0 rounded-md border-0 bg-transparent p-0 text-slate-500 shadow-none hover:bg-white/8 hover:text-white;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .status-segments {
+    @apply grid grid-cols-3 rounded-lg border p-1;
+    background: rgba(7, 12, 21, 0.48);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .status-segments button {
+    @apply min-h-8 rounded-md border-0 bg-transparent px-3 text-xs font-semibold text-slate-400 shadow-none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .status-segments button:hover {
+    @apply bg-white/6 text-white;
+  }
+
+  .status-segments button.active {
+    @apply bg-white/12 text-white;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 2px 7px rgba(0, 0, 0, 0.18);
+  }
+
+  .device-filter-meta {
+    @apply col-span-full flex min-h-8 items-center justify-between gap-2 px-1 text-xs text-slate-500 lg:col-span-1 lg:justify-end lg:px-0;
+  }
+
+  .device-filter-meta span {
+    @apply whitespace-nowrap tabular-nums;
+  }
+
+  .device-filter-meta button {
+    @apply min-h-7 rounded-md border-0 bg-transparent px-2 text-xs text-sky-300 shadow-none hover:bg-sky-400/10;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
   .content-grid {
     @apply grid items-start gap-4;
   }
 
-  .content-grid.with-inspector {
-    @apply xl:grid-cols-[minmax(0,1fr)_330px];
-  }
-
-  .devices,
   .inspector {
     @apply min-w-0 overflow-hidden;
   }
 
-  .table-head {
-    @apply flex items-center justify-between gap-3 border-b border-line px-5 py-4;
-  }
-
-  .table-head p {
-    @apply mt-1;
-  }
-
-  .table-wrap {
-    @apply overflow-x-auto;
-    scrollbar-color: #46566d transparent;
-  }
-
-  table {
+  .port-report-table {
     @apply w-full table-fixed border-collapse;
-    min-width: 1480px;
   }
 
-  th,
-  td {
+  .port-report-table th,
+  .port-report-table td {
     @apply overflow-hidden text-ellipsis whitespace-nowrap border-b border-line px-3 py-3 text-left align-middle text-sm;
   }
 
-  th {
-    @apply text-xs font-bold uppercase text-slate-300;
+  .port-report-table th {
+    @apply sticky top-0 z-10 text-xs font-bold uppercase text-slate-300;
     background: rgba(45, 59, 78, 0.84);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-  }
-
-  th:nth-child(1),
-  td:nth-child(1) {
-    width: 92px;
-  }
-
-  th:nth-child(2),
-  td:nth-child(2) {
-    width: 126px;
-  }
-
-  th:nth-child(3),
-  td:nth-child(3) {
-    width: 164px;
-  }
-
-  th:nth-child(4),
-  td:nth-child(4) {
-    width: 112px;
-  }
-
-  th:nth-child(5),
-  td:nth-child(5) {
-    width: 136px;
-  }
-
-  th:nth-child(6),
-  td:nth-child(6) {
-    width: 180px;
-  }
-
-  th:nth-child(7),
-  td:nth-child(7) {
-    width: 170px;
-  }
-
-  th:nth-child(8),
-  td:nth-child(8) {
-    width: 200px;
-  }
-
-  th:nth-child(9),
-  td:nth-child(9) {
-    width: 210px;
-  }
-
-  th:nth-child(10),
-  td:nth-child(10) {
-    width: 110px;
   }
 
   .port-report-table {
@@ -373,41 +379,18 @@ export const INLINE_CSS_SOURCE = String.raw`
     width: 300px;
   }
 
-  tbody tr {
-    @apply cursor-pointer odd:bg-white/[0.01];
-    transition: background-color 140ms ease;
-  }
-
-  tbody tr:hover {
-    background: rgba(255, 255, 255, 0.065);
-  }
-
-  .active-row {
-    background: rgba(10, 132, 255, 0.14);
-  }
-
-  .status {
-    @apply inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-xs font-bold text-slate-300;
-    background: rgba(255, 255, 255, 0.075);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-  }
-
-  .status.online {
-    @apply text-good;
-    background: rgba(48, 209, 88, 0.14);
-    border-color: rgba(48, 209, 88, 0.13);
-  }
-
-  .linklike {
-    @apply min-h-0 whitespace-nowrap border-0 bg-transparent p-0 text-left font-extrabold text-sky-300 hover:bg-transparent;
-  }
-
-  .empty {
-    @apply h-44 text-center align-middle text-muted;
-  }
-
   .inspector {
-    @apply p-4;
+    @apply fixed inset-y-3 right-3 z-50 w-[min(390px,calc(100vw-24px))] overflow-y-auto rounded-xl border p-5 shadow-2xl;
+    background: rgba(20, 31, 47, 0.94);
+    border-color: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(28px) saturate(140%);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
+  }
+
+  .inspector-backdrop {
+    @apply fixed inset-0 z-40 bg-black/40;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
   }
 
   .panel-head {

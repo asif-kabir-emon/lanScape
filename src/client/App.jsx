@@ -38,21 +38,65 @@ function App() {
   const [speedProgress, setSpeedProgress] = useState(0);
   const [speedLive, setSpeedLive] = useState({});
   const speedSourceRef = useRef(null);
+  const scanProgressTimerRef = useRef(null);
+  const networkIdRef = useRef("");
+  const networkGenerationRef = useRef(0);
 
   useEffect(() => {
-    Promise.all([request("/api/summary"), request("/api/devices")])
-      .then(([summaryData, savedData]) => {
+    let cancelled = false;
+    async function loadInitialNetwork() {
+      try {
+        const summaryData = await request("/api/summary");
+        const savedData = await request("/api/devices");
+        if (cancelled) return;
         const savedDevices = savedData.devices || [];
+        networkIdRef.current = savedData.networkId || summaryData.networkId || "";
         setSummary(summaryData);
         setDevices(savedDevices);
         setScanTime(savedData.updatedAt || "");
         setPortHost(summaryData.gateway || summaryData.interfaces?.[0]?.address || savedDevices[0]?.ip || "");
         if (savedDevices.length) {
           setScanStatus(`Loaded last scan: ${savedData.onlineCount || 0} live then, ${savedData.deviceCount} known locally.`);
+        } else if (savedData.reset) {
+          setScanStatus("Network changed. Previous device history was cleared.");
         }
-      })
-      .catch((error) => setScanStatus(error.message));
-    return () => speedSourceRef.current?.close();
+      } catch (error) {
+        if (!cancelled) setScanStatus(error.message);
+      }
+    }
+    loadInitialNetwork();
+    return () => {
+      cancelled = true;
+      speedSourceRef.current?.close();
+      window.clearInterval(scanProgressTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let checking = false;
+    const checkNetwork = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const nextSummary = await request("/api/summary");
+        if (!networkIdRef.current) {
+          networkIdRef.current = nextSummary.networkId || "";
+          setSummary(nextSummary);
+        } else if (nextSummary.networkId !== networkIdRef.current) {
+          networkIdRef.current = nextSummary.networkId || "";
+          networkGenerationRef.current += 1;
+          resetForNetwork(nextSummary);
+        } else {
+          setSummary(nextSummary);
+        }
+      } catch {
+        // A temporary adapter query failure should not erase the current UI.
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(checkNetwork, 5000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -116,6 +160,31 @@ function App() {
     setActiveIp("");
   }
 
+  function resetForNetwork(nextSummary) {
+    window.clearInterval(scanProgressTimerRef.current);
+    scanProgressTimerRef.current = null;
+    speedSourceRef.current?.close();
+    speedSourceRef.current = null;
+    resetDeviceFilters();
+    setSummary(nextSummary);
+    setDevices([]);
+    setScanning(false);
+    setScanStatus("Network changed. Previous results were cleared. Run a new scan.");
+    setScanResult(null);
+    setScanProgress(0);
+    setScanPhase("discovery");
+    setScanTime("");
+    setPortHost(nextSummary.gateway || nextSummary.interfaces?.[0]?.address || "");
+    setPortResult(null);
+    setPortError("");
+    setScanningPorts(false);
+    setSpeedResult(null);
+    setTestingSpeed(false);
+    setSpeedPhase("ready");
+    setSpeedProgress(0);
+    setSpeedLive({});
+  }
+
   function navigate(page, options = {}) {
     if (page === "devices" && !options.preserveFilters) resetDeviceFilters();
     const nextPath = pathForPage(page);
@@ -126,6 +195,7 @@ function App() {
   }
 
   async function runScan() {
+    const scanGeneration = networkGenerationRef.current;
     setScanning(true);
     setDevices([]);
     resetDeviceFilters();
@@ -133,7 +203,7 @@ function App() {
     setScanResult(null);
     setScanPhase("discovery");
     setScanProgress(3);
-    setScanStatus("Scanning network, pinging each known device, and updating local records.");
+    setScanStatus("Starting a fresh scan and removing the previous device snapshot.");
     const started = Date.now();
     const progressTimer = window.setInterval(() => {
       const elapsed = Date.now() - started;
@@ -143,23 +213,32 @@ function App() {
       else setScanPhase("saving");
       setScanProgress(Math.min(94, Math.round(8 + elapsed / 180)));
     }, 250);
+    scanProgressTimerRef.current = progressTimer;
     try {
       const data = await request("/api/scan");
+      if (
+        scanGeneration !== networkGenerationRef.current
+        || (networkIdRef.current && data.networkId !== networkIdRef.current)
+      ) {
+        return;
+      }
       setDevices(data.devices || []);
       setScanTime(data.finishedAt);
       setScanResult(data);
       setScanProgress(100);
       setScanStatus(`${data.onlineCount} online, ${data.offlineCount} offline across ${data.deviceCount} known devices.`);
     } catch (error) {
-      setScanStatus(error.message);
+      if (scanGeneration === networkGenerationRef.current) setScanStatus(error.message);
     } finally {
       window.clearInterval(progressTimer);
-      setScanning(false);
+      if (scanProgressTimerRef.current === progressTimer) scanProgressTimerRef.current = null;
+      if (scanGeneration === networkGenerationRef.current) setScanning(false);
     }
   }
 
   async function scanPorts(event) {
     event.preventDefault();
+    const requestGeneration = networkGenerationRef.current;
     setScanningPorts(true);
     setPortResult(null);
     setPortError("");
@@ -168,11 +247,12 @@ function App() {
         method: "POST",
         body: JSON.stringify({ host: portHost.trim(), ports: portList.trim() })
       });
+      if (requestGeneration !== networkGenerationRef.current) return;
       setPortResult(data);
     } catch (error) {
-      setPortError(error.message);
+      if (requestGeneration === networkGenerationRef.current) setPortError(error.message);
     } finally {
-      setScanningPorts(false);
+      if (requestGeneration === networkGenerationRef.current) setScanningPorts(false);
     }
   }
 
@@ -193,12 +273,14 @@ function App() {
     };
 
     source.addEventListener("progress", (event) => {
+      if (speedSourceRef.current !== source) return;
       const progress = JSON.parse(event.data);
       setSpeedPhase(progress.phase || "latency");
       setSpeedProgress(progress.progress || 0);
       setSpeedLive((current) => ({ ...current, ...progress }));
     });
     source.addEventListener("complete", (event) => {
+      if (speedSourceRef.current !== source) return;
       const result = JSON.parse(event.data);
       setSpeedResult(result);
       setSpeedLive((current) => ({ ...current, ...result, currentMbps: result.uploadMbps }));
@@ -207,6 +289,7 @@ function App() {
       finish();
     });
     source.addEventListener("failure", (event) => {
+      if (speedSourceRef.current !== source) return;
       const failure = JSON.parse(event.data);
       setSpeedResult({ error: failure.error });
       setSpeedPhase("error");
@@ -237,7 +320,8 @@ function App() {
     setTypeFilter,
     sort,
     setSort,
-    types
+    types,
+    totalDeviceCount: devices.length
   };
 
   return (

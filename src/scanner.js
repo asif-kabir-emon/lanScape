@@ -12,6 +12,7 @@ const execFileAsync = promisify(execFile);
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 let ouiVendorsPromise;
 let activeScanPromise;
+let nmapCommandPromise;
 const COMMON_PORTS = [
   20, 21, 22, 23, 25, 53, 80, 110, 123, 135, 139, 143, 389, 443, 445, 465,
   500, 515, 548, 554, 587, 631, 993, 995, 1433, 1521, 1723, 1883, 2049, 3000,
@@ -101,10 +102,49 @@ async function run(command, args = [], options = {}) {
   } catch (error) {
     return {
       ok: false,
+      code: error.code || "",
       stdout: String(error.stdout || "").trim(),
       stderr: String(error.stderr || error.message || "").trim()
     };
   }
+}
+
+async function resolveNmapCommand() {
+  const windowsProgramFiles = [
+    process.env.ProgramFiles,
+    process.env["ProgramFiles(x86)"]
+  ]
+    .filter(Boolean)
+    .map((directory) => join(directory, "Nmap", "nmap.exe"));
+  const candidates = [
+    process.env.NMAP_PATH,
+    "/opt/homebrew/bin/nmap",
+    "/usr/local/bin/nmap",
+    "/usr/bin/nmap",
+    ...windowsProgramFiles,
+    "nmap"
+  ].filter(Boolean);
+
+  for (const command of [...new Set(candidates)]) {
+    const result = await run(command, ["--version"], { timeout: 4000 });
+    if (result.ok && /Nmap version/i.test(result.stdout)) return command;
+  }
+
+  return "";
+}
+
+async function runNmap(args, options = {}) {
+  nmapCommandPromise ||= resolveNmapCommand();
+  const command = await nmapCommandPromise;
+  if (!command) {
+    return {
+      ok: false,
+      code: "NMAP_NOT_FOUND",
+      stdout: "",
+      stderr: "Nmap was not found."
+    };
+  }
+  return run(command, args, options);
 }
 
 function privateIPv4ToCidr(ip) {
@@ -354,8 +394,7 @@ async function fingerprintDevice(device) {
   if (device.status !== "online" || device.isLocal) return;
 
   const ports = "22,53,80,139,443,445,515,548,554,631,8008,8009,8060,9100,62078";
-  const result = await run(
-    "nmap",
+  const result = await runNmap(
     ["-Pn", "-sV", "--version-light", "--host-timeout", "12s", "-p", ports, "-oX", "-", device.ip],
     { timeout: 15000 }
   );
@@ -473,8 +512,7 @@ function portReportItem(port, latencyMs = null) {
 }
 
 async function scanAllPortsWithNmap(host) {
-  const result = await run(
-    "nmap",
+  const result = await runNmap(
     [
       "-Pn",
       "-sT",
@@ -492,7 +530,15 @@ async function scanAllPortsWithNmap(host) {
   );
 
   if (!result.stdout.includes("<nmaprun")) {
-    throw new Error("All-port scan requires Nmap and a reachable target.");
+    if (result.code === "NMAP_NOT_FOUND") {
+      throw new Error("Nmap was not found. Install it with `brew install nmap`, then reopen LANScope.");
+    }
+    const detail = result.stderr.split(/\r?\n/).filter(Boolean).at(-1);
+    throw new Error(
+      detail
+        ? `Nmap could not complete the all-port scan: ${detail}`
+        : "Nmap could not complete the all-port scan. Confirm that the target is reachable."
+    );
   }
 
   const openPorts = [];
@@ -551,7 +597,7 @@ async function getNmapDevices(interfaces) {
     const target = interfaceInfo.cidr || privateIPv4ToCidr(interfaceInfo.address);
     if (!target) return;
 
-    const scan = await run("nmap", ["-sn", target], { timeout: 25000 });
+    const scan = await runNmap(["-sn", target], { timeout: 25000 });
     if (!scan.ok && !scan.stdout) return;
 
     for (const [ip, device] of parseNmapPingScan(scan.stdout).entries()) {
@@ -567,19 +613,17 @@ async function readHistorySnapshot() {
     const raw = await readFile(getHistoryPath(), "utf8");
     const parsed = JSON.parse(raw);
     return {
+      networkId: parsed.networkId || "",
       updatedAt: parsed.updatedAt || "",
       devices: Array.isArray(parsed.devices) ? parsed.devices : []
     };
   } catch {
     return {
+      networkId: "",
       updatedAt: "",
       devices: []
     };
   }
-}
-
-async function readHistory() {
-  return (await readHistorySnapshot()).devices;
 }
 
 function sortDevices(devices) {
@@ -588,9 +632,23 @@ function sortDevices(devices) {
 
 export async function getSavedDevices() {
   const snapshot = await readHistorySnapshot();
+  const { networkId } = await getNetworkContext();
+  if (!snapshot.networkId || snapshot.networkId !== networkId) {
+    await writeHistory([], networkId);
+    return {
+      networkId,
+      reset: Boolean(snapshot.updatedAt || snapshot.devices.length),
+      updatedAt: "",
+      deviceCount: 0,
+      onlineCount: 0,
+      devices: []
+    };
+  }
   const devices = sortDevices(snapshot.devices.filter((device) => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(device.ip || "")));
 
   return {
+    networkId,
+    reset: false,
     updatedAt: snapshot.updatedAt,
     deviceCount: devices.length,
     onlineCount: devices.filter((device) => device.status === "online").length,
@@ -598,7 +656,7 @@ export async function getSavedDevices() {
   };
 }
 
-async function writeHistory(devices) {
+async function writeHistory(devices, networkId = "") {
   const historyPath = getHistoryPath();
   const temporaryPath = `${historyPath}.${process.pid}.tmp`;
   await mkdir(dirname(historyPath), { recursive: true });
@@ -606,6 +664,7 @@ async function writeHistory(devices) {
     temporaryPath,
     JSON.stringify(
       {
+        networkId,
         updatedAt: now(),
         devices
       },
@@ -802,9 +861,40 @@ async function getWifiInfo() {
   };
 }
 
-export async function getNetworkSummary() {
+function createNetworkId({ gateway, gatewayMac, interfaces, wifi }) {
+  const radioIdentity = wifi?.bssid
+    ? `bssid:${wifi.bssid.toLowerCase()}`
+    : wifi?.ssid
+      ? `ssid:${wifi.ssid}`
+      : "radio:unknown";
+  const networks = interfaces
+    .map((item) => privateIPv4ToCidr(item.address) || item.cidr || item.address)
+    .filter(Boolean)
+    .sort()
+    .join(",");
+  return [
+    radioIdentity,
+    `gateway:${gateway || "none"}`,
+    `gateway-mac:${gatewayMac || "unknown"}`,
+    `networks:${networks || "none"}`
+  ].join("|");
+}
+
+async function getNetworkContext() {
   const [gateway, wifi] = await Promise.all([getGateway(), getWifiInfo()]);
   const interfaces = getActiveInterfaces();
+  const gatewayMac = gateway ? (await getArpDevices()).get(gateway)?.mac || "" : "";
+  return {
+    gateway,
+    gatewayMac,
+    wifi,
+    interfaces,
+    networkId: createNetworkId({ gateway, gatewayMac, interfaces, wifi })
+  };
+}
+
+export async function getNetworkSummary() {
+  const { gateway, wifi, interfaces, networkId } = await getNetworkContext();
 
   return {
     scannedAt: now(),
@@ -813,6 +903,7 @@ export async function getNetworkSummary() {
     gateway,
     interfaces,
     wifi,
+    networkId,
     commonPorts: COMMON_PORTS
   };
 }
@@ -820,24 +911,19 @@ export async function getNetworkSummary() {
 async function performLocalNetworkScan({ deep = false } = {}) {
   const startedAt = now();
   const startedTime = performance.now();
-  const interfaces = getActiveInterfaces();
+  const { gateway, interfaces, networkId } = await getNetworkContext();
   const devices = new Map();
-  const [nmapDevices, historyDevices, localDetails] = await Promise.all([
-    getNmapDevices(interfaces),
-    readHistory(),
-    getLocalSystemDetails()
-  ]);
+  const historySnapshot = await readHistorySnapshot();
+  const historyDevices = historySnapshot.networkId === networkId ? historySnapshot.devices : [];
   const previousByIp = new Map(historyDevices.map((device) => [device.ip, device]));
 
-  for (const device of historyDevices) {
-    if (!device.ip) continue;
-    devices.set(device.ip, {
-      ...emptyDevice(device.ip),
-      ...device,
-      status: "offline",
-      ports: []
-    });
-  }
+  // A scan is a fresh snapshot. Clear persisted rows before discovery begins.
+  await writeHistory([], networkId);
+
+  const [nmapDevices, localDetails] = await Promise.all([
+    getNmapDevices(interfaces),
+    getLocalSystemDetails()
+  ]);
 
   for (const [ip, device] of nmapDevices.entries()) {
     devices.set(ip, mergeDevice(devices.get(ip) || emptyDevice(ip), device));
@@ -848,7 +934,6 @@ async function performLocalNetworkScan({ deep = false } = {}) {
   }
 
   const arpDevices = await getArpDevices();
-  const gateway = await getGateway();
 
   for (const [ip, device] of arpDevices.entries()) {
     devices.set(ip, mergeDevice(devices.get(ip) || emptyDevice(ip), device));
@@ -912,7 +997,8 @@ async function performLocalNetworkScan({ deep = false } = {}) {
     list.map((device) => ({
       ...device,
       ports: []
-    }))
+    })),
+    networkId
   );
 
   const onlineDevices = list.filter((device) => device.status === "online");
@@ -929,6 +1015,7 @@ async function performLocalNetworkScan({ deep = false } = {}) {
     startedAt,
     finishedAt: now(),
     durationMs: Math.round(performance.now() - startedTime),
+    networkId,
     deviceCount: list.length,
     onlineCount: onlineDevices.length,
     offlineCount: list.length - onlineDevices.length,

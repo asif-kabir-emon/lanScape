@@ -52,8 +52,17 @@ When React starts, it requests:
 The summary contains the hostname, platform, active IPv4 interfaces, default
 gateway, Wi-Fi details, and the common-port list.
 
-The devices endpoint reads the latest saved scan. It lets the dashboard show
-the previous result immediately without running a new scan.
+The devices endpoint reads the latest saved scan only when its stored network
+identity matches the currently connected network. A mismatched or legacy
+snapshot is cleared instead of being displayed.
+
+While LANScope is open, the client checks the active network every five
+seconds. The identity combines the Wi-Fi BSSID or SSID when available, default
+gateway address and MAC, and active IPv4 networks. The gateway MAC helps
+distinguish different routers that both use an address such as `192.168.0.1`.
+When the identity changes, LANScope clears device, scan, port, speed-test,
+selection, and filter state. Results returned by a scan that started on the
+previous network are ignored.
 
 ## 4. Network Scan Flow
 
@@ -70,31 +79,31 @@ second scan.
 ### 4.1 Clear the current interface
 
 Before requesting a new scan, React clears the old device rows, selected
-device, filters, scan timestamp, and previous scan summary. This prevents stale
-devices from appearing as current results while discovery is running.
+device, filters, scan timestamp, and previous scan summary. The backend also
+atomically writes an empty snapshot before discovery begins. This prevents
+stale devices from remaining in either the UI or `devices.json` during a scan.
 
-The saved JSON file is replaced only after the new scan completes
-successfully. If a scan fails, the existing disk snapshot is not partially
-overwritten.
+If discovery fails, the old snapshot remains cleared. Only a successfully
+completed scan writes new device rows.
 
 ### 4.2 Load scan inputs
 
 The scanner collects these inputs in parallel:
 
 - Active non-loopback IPv4 interfaces
-- Previously saved devices
+- Previous same-network snapshot, used only for change counters
 - Local computer hardware and operating-system details
 - Nmap host-discovery results, when Nmap is installed
 
 Private IPv4 interfaces are scanned as `/24` networks. For example,
 `192.168.0.97` becomes `192.168.0.0/24`.
 
-### 4.3 Restore previous devices
+### 4.3 Discard previous rows
 
-Saved devices are copied into the working map first and temporarily marked
-offline. This retains stable details such as MAC address, hostname, vendor,
-model, first-seen time, and last-seen time when a device is unavailable during
-the current scan.
+Saved devices are not copied into the new working device map. They are used
+only to calculate change counters such as new, recovered, or newly offline.
+Every visible row must come from the current Nmap, ping/ARP, gateway, or local
+interface discovery process.
 
 ### 4.4 Discover devices
 
@@ -107,8 +116,9 @@ Discovery uses several sources:
 4. **Local interfaces:** always inserts the current computer
 5. **Default gateway:** marks the gateway as a router when its address is known
 
-Results are merged by IPv4 address. Existing non-empty metadata is retained,
-while a positive online result can promote the device to online.
+Current discovery-source results are merged by IPv4 address. Non-empty
+metadata found earlier in the same scan is retained, while a positive online
+result can promote the device to online.
 
 ### 4.5 Verify live status
 
@@ -170,17 +180,12 @@ packaged `app.asar`.
 
 ## 5. Device Status and History
 
-For an online device:
+For an online device, `status` becomes `online` and `lastSeen` is set to the
+current scan start time. For a device discovered by a current source but not
+answering ping, `status` becomes `offline`.
 
-- `status` becomes `online`
-- `lastSeen` becomes the current scan start time
-- Existing `firstSeen` is retained
-
-For an offline device:
-
-- `status` becomes `offline`
-- The previous `lastSeen` is retained
-- Previously known identity data is retained
+Identity and timestamps are created from the current scan rather than copied
+into the result from historical rows.
 
 The scan response also calculates:
 
@@ -230,6 +235,12 @@ nmap -Pn -sT -T4 --max-retries 1 --host-timeout 90s -p- <host>
 Nmap XML output is parsed into the same report format. Full-range mode requires
 Nmap and a reachable target. It can take up to about 90 seconds, depending on
 the device and network.
+
+Finder-launched macOS applications do not normally inherit the shell PATH.
+Before running any Nmap operation, LANScope therefore resolves and caches the
+executable from `NMAP_PATH`, standard Homebrew paths such as
+`/opt/homebrew/bin/nmap` and `/usr/local/bin/nmap`, common system/Windows
+locations, and finally the current PATH.
 
 Exposure labels are guidance, not proof of a vulnerability. An open port is
 only evidence that a TCP service accepted the connection.

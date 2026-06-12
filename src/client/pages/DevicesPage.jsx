@@ -7,13 +7,13 @@ export function DevicesPage(props) {
 
   return (
     <>
-      <DeviceFilters {...props} />
-      <section className={`content-grid ${selectedDevice ? "with-inspector" : ""}`}>
+      <DeviceFilters {...props} resultCount={props.devices.length} />
+      <section className="content-grid">
         <DeviceTable {...props} />
-        {selectedDevice && (
-          <DeviceInspector device={selectedDevice} onClose={() => props.setActiveIp("")} />
-        )}
       </section>
+      {selectedDevice && (
+        <DeviceInspector device={selectedDevice} onClose={() => props.setActiveIp("")} />
+      )}
     </>
   );
 }
