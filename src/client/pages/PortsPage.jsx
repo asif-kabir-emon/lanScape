@@ -34,7 +34,7 @@ export function PortsPage({
       <div className="rounded-xl border border-white/10 bg-[#1d2839]/65 p-5 shadow-[inset_0_1px_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-2xl">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="eyebrow">TCP diagnostics</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.04em] text-sky-300">TCP diagnostics</p>
             <h2 className="text-xl">Port scanner</h2>
             <p className="mt-1 text-sm text-slate-400">Inspect a device for reachable TCP services on your local network.</p>
           </div>

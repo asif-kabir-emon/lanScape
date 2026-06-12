@@ -226,7 +226,7 @@ function App() {
       setScanTime(data.finishedAt);
       setScanResult(data);
       setScanProgress(100);
-      setScanStatus(`${data.onlineCount} online, ${data.offlineCount} offline across ${data.deviceCount} known devices.`);
+      setScanStatus(`${data.onlineCount} live across ${data.deviceCount} known devices.`);
     } catch (error) {
       if (scanGeneration === networkGenerationRef.current) setScanStatus(error.message);
     } finally {

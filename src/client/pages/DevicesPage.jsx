@@ -8,7 +8,7 @@ export function DevicesPage(props) {
   return (
     <>
       <DeviceFilters {...props} resultCount={props.devices.length} />
-      <section className="content-grid">
+      <section className="grid items-start gap-4">
         <DeviceTable {...props} />
       </section>
       {selectedDevice && (
